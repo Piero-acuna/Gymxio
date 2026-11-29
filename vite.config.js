@@ -15,6 +15,7 @@ const devApi = (env) => ({
         if (!mod) return send(404, { error: 'Función no encontrada.' })
         let raw = ''
         for await (const c of req) raw += c
+        req.rawBody = raw
         try { req.body = raw ? JSON.parse(raw) : {} } catch { req.body = {} }
         res.status = (c) => { res.statusCode = c; return res }
         res.json = (o) => send(res.statusCode || 200, o)

@@ -1,6 +1,7 @@
 // Utilidades compartidas de las funciones serverless (los archivos con _ no son rutas en Vercel)
 import { createClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
+import { sendEmail } from './_channels.js'
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status }
@@ -15,15 +16,28 @@ export function admin() {
   return createClient(url, key, { auth: { persistSession: false } })
 }
 
-/** Valida el token del navegador y exige uno de los roles dados. */
-export async function requireStaff(req, db, roles) {
+/** Valida el token del navegador y devuelve la sesión con el perfil del usuario. */
+async function sessionOf(req, db) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, '')
   if (!token) throw new HttpError(401, 'Inicia sesión.')
   const { data, error } = await db.auth.getUser(token)
   if (error || !data.user) throw new HttpError(401, 'Sesión no válida.')
-  const { data: p } = await db.from('profiles').select('gym_id,role').eq('user_id', data.user.id).maybeSingle()
+  const { data: p } = await db.from('profiles').select('gym_id,role,permissions').eq('user_id', data.user.id).maybeSingle()
+  return { user: data.user, profile: p }
+}
+
+/** Exige uno de los roles dados. */
+export async function requireStaff(req, db, roles) {
+  const { user, profile: p } = await sessionOf(req, db)
   if (!p || !roles.includes(p.role)) throw new HttpError(403, 'No tienes permiso para esta acción.')
-  return { user: data.user, gymId: p.gym_id, role: p.role }
+  return { user, gymId: p.gym_id, role: p.role }
+}
+
+/** Exige un permiso concreto (el dueño los tiene todos). */
+export async function requirePerm(req, db, perm) {
+  const { user, profile: p } = await sessionOf(req, db)
+  if (!p || !(p.role === 'owner' || (p.permissions || []).includes(perm))) throw new HttpError(403, 'No tienes permiso para esta acción.')
+  return { user, gymId: p.gym_id, role: p.role }
 }
 
 export const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers['x-real-ip'] || '') || req.socket?.remoteAddress || 'desconocida'
@@ -51,15 +65,8 @@ export const provider = () => ({
   email: process.env.PROVIDER_EMAIL || '', phone: process.env.PROVIDER_PHONE || '',
 })
 
-/** Envía un correo de texto con Resend. Devuelve false si no está configurado o falla (nunca lanza). */
-export async function sendMail({ to, subject, text }) {
-  const key = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM
-  if (!key || !from) return false
-  try {
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from, to: [to], subject, text }) })
-    return r.ok
-  } catch { return false }
-}
+/** Envía un correo (SMTP o Resend). Devuelve false si no está configurado o falla; nunca lanza. */
+export const sendMail = async (m) => (await sendEmail(m)).ok
 
 /** Envuelve una función (req, db) => resultado: solo POST, errores en JSON. */
 export const handle = (fn) => async (req, res) => {

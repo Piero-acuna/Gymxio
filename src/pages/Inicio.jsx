@@ -9,7 +9,7 @@ const Kpi = ({ icon, n, label }) => (
   </div>
 )
 
-export default function Inicio({ gym, go, role }) {
+export default function Inicio({ gym, go, can }) {
   const { members, payments, attendance } = gym
   const t = todayLima()
   const by = (k) => members.filter((m) => status(m).key === k)
@@ -30,12 +30,12 @@ export default function Inicio({ gym, go, role }) {
             <div key={m.id} className="flex items-center justify-between gap-3 border-t border-gx-line px-5 py-3 first:border-t-0">
               <Person m={m} />
               <div className="text-right"><Badge member={m} /><div className="mt-1 font-mono text-xs text-gx-mut">{fmtDate(m.end_date)}</div></div>
-              {role !== 'trainer' && <button className="btn btn-p btn-s" onClick={() => go('miembros')}>Renovar</button>}
+              {can('members.manage') && <button className="btn btn-p btn-s" onClick={() => go('miembros')}>Renovar</button>}
             </div>
           )) : <p className="p-7 text-center text-gx-mut">Nadie tiene la membresía por vencer.</p>}
         </section>
         <section className="card h-fit">
-          <h3 className="flex justify-between border-b border-gx-line px-5 py-4 font-semibold">Ingresos del mes <span className="font-mono text-gx-amb">{money(mes)}</span></h3>
+          <h3 className="flex justify-between border-b border-gx-line px-5 py-4 font-semibold">Ingresos del mes <span className="font-mono text-gx-amb">{can('payments.view') ? money(mes) : '—'}</span></h3>
           <div className="flex justify-between px-5 py-3"><span className="text-gx-mut">Asistencias hoy</span><b className="font-mono">{attendance.filter((a) => a.day === t).length}</b></div>
         </section>
       </div>

@@ -40,6 +40,6 @@ describe('seguridad de members', () => {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('../src/lib/api.js', import.meta.url), 'utf8')
     expect(src).not.toMatch(/from\('members'\)\.select\('\*'\)/)
-    expect(src.match(/const MEMBER_COLS = '([^']+)'/)[1]).not.toMatch(/qr_token|enroll_token/)
+    expect(src.match(/const MEMBER_COLS = '([^']+)'/)[1]).not.toMatch(/qr_token|enroll_token|portal_token/)
   })
 })

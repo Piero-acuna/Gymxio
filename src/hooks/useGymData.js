@@ -3,7 +3,7 @@ import { loadAll } from '../lib/api'
 import { setWarnDays } from '../lib/format'
 import { useToast } from '../context/ToastContext'
 
-const EMPTY = { plans: [], members: [], payments: [], attendance: [], classes: [], info: null }
+const EMPTY = { plans: [], members: [], payments: [], attendance: [], classes: [], info: null, complaints: [], bookings: [] }
 
 export function useGymData() {
   const toast = useToast()

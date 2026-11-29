@@ -26,7 +26,7 @@ gymxio/
 ```
 
 ## Puesta en marcha
-1. Ejecuta en orden los 12 archivos de `supabase/migrations/` en el SQL Editor de Supabase.
+1. Aplica las 12 migraciones de `supabase/migrations/` en orden (`supabase link --project-ref TU_REF` y `supabase db push`, o pegándolas una a una en el SQL Editor). Sus versiones coinciden con el historial del proyecto `wqpowmelgzkdfkpirxdv`, donde ya están aplicadas.
 2. `cp .env.example .env.local` y completa `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` (esta última solo la usa el servidor; nunca la subas con prefijo `VITE_`).
 3. `npm install` y `npm run dev` (http://localhost:5173).
 4. Pulsa **Crear gimnasio nuevo**.
@@ -52,12 +52,29 @@ En *Nuevo miembro* y *Editar* se sube el rostro y el DNI (frente y reverso) con 
 - **Consentimiento:** al subir archivos se exige marcar la autorización y se guarda la fecha (`consent_at`). Revisa con tu asesor legal el aviso de privacidad (Ley 29733).
 - **Eliminar miembro** (solo el dueño): borra sus tres archivos del Storage y su asistencia. Sus pagos se conservan en el historial con el nombre que tenía.
 
+## Empleados y permisos
+En Panel > Equipos el dueño crea la cuenta de cada empleado y elige sus permisos partiendo de una plantilla (recepción o entrenador):
+`members.manage` (alta, edición, renovación, carnet), `members.delete`, `members.dni`, `attendance`, `payments.view`, `plans.manage`, `classes.manage` y `complaints`.
+Se aplican en la base de datos (políticas RLS y funciones con `need_perm`), no solo en la pantalla: sin el permiso, la base rechaza la acción. Equipos, Facturación y Configuración son solo del dueño. El catálogo está en `api/_permissions.js`.
+
+## Portal del miembro, reservas y recordatorios
+- **Portal del miembro** (`/mi#ENLACE`): cada miembro tiene un enlace personal, sin contraseña. Ahí ve su carnet con QR, su vencimiento y su asistencia, y reserva clases. El enlace sale del carnet (Copiar enlace, Enviar por WhatsApp o Regenerar si se filtró).
+- **Reservas de clases:** con cupos y lista de espera; si alguien cancela, sube el primero de la lista. Solo se reserva dentro de los próximos 14 días y con la membresía vigente ese día. El personal ve y gestiona las reservas en Clases > Reservas.
+- **Recordatorios por WhatsApp:** botón *WhatsApp* en cada miembro y en las alertas. Abre WhatsApp con el mensaje y el enlace del portal ya escritos; la persona solo pulsa enviar. El mensaje se edita en Panel > Configuración.
+- **Avisos automáticos por correo y WhatsApp:** 3 días antes, el día que vence y 3 días después, solo a miembros que lo autorizaron y con baja fácil (portal o respondiendo BAJA). El correo usa SMTP o Resend, y WhatsApp la API oficial de Meta con una plantilla aprobada. Configuración paso a paso en `docs/CANALES.md`.
+
+## Alertas
+El botón del encabezado abre la lista de alertas que le corresponden a cada persona: membresías vencidas y por vencer (con acceso directo a renovar), reclamos por responder y configuración pendiente del dueño.
+
 ## Libro de Reclamaciones y textos legales
 - **Libro del gimnasio:** cada gimnasio tiene su enlace público `/reclamos?g=CODIGO` (con QR en Panel > Reclamos) para poner a la vista de sus clientes. Numeración correlativa por año, plazo de 15 días hábiles, respuesta escrita desde el panel y copia por correo.
 - **Libro de la plataforma:** `/reclamos` sin código, para quien opera Gymxio. Se lee en Supabase (`complaints` con `gym_id` nulo).
 - **Textos legales:** `/legal` (términos, privacidad y devoluciones). Los datos de quien opera el servicio salen de `PROVIDER_*`; mientras falten se resaltan en ámbar.
 - **Correo:** con `RESEND_API_KEY` y `MAIL_FROM` se envía la copia de la hoja y la respuesta; sin eso se muestra la constancia en pantalla.
 - **Límite de intentos:** `/api/bio` 120 por minuto por IP; `/api/device-checkin` 300 por minuto y bloqueo de 10 minutos tras 10 claves incorrectas; hojas de reclamación 5 por hora por IP; `/api/staff` 60 por minuto por usuario. Si el contador falla, el servicio sigue.
+
+## Base de datos
+Las migraciones de `supabase/migrations/` ya están aplicadas en el proyecto `wqpowmelgzkdfkpirxdv` (la última, `notifications`, agrega el consentimiento de avisos, el canal de envío y la búsqueda de teléfono para las bajas). Las versiones de los archivos coinciden con el historial de la base.
 
 ## Comandos
 `npm run dev` · `npm run build` · `npm run lint` · `npm test`

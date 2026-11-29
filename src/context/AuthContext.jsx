@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
     if (loaded.current === s.user.id) return
     if (!silent) setLoading(true)
     try {
-      const q = () => supabase.from('profiles').select('role,full_name,gym_id,phone').eq('user_id', s.user.id).maybeSingle()
+      const q = () => supabase.from('profiles').select('role,full_name,gym_id,phone,permissions').eq('user_id', s.user.id).maybeSingle()
       let { data, error } = await q()
       if (error) throw error
       const gym = s.user.user_metadata?.gym_name || localStorage.getItem(PENDING)

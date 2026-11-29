@@ -6,6 +6,7 @@ import AuthPage from '../src/pages/AuthPage'
 import App from '../src/App'
 import Legal from '../src/pages/public/Legal'
 import Reclamos from '../src/pages/public/Reclamos'
+import Portal from '../src/pages/public/Portal'
 import { DOCS } from '../src/legal/content'
 
 const wrap = (el) => renderToString(<ToastProvider><AuthProvider>{el}</AuthProvider></ToastProvider>)
@@ -30,5 +31,9 @@ describe('render', () => {
   it('la página del libro de reclamaciones muestra el aviso', () => {
     globalThis.window = { location: { search: '' } } // el componente lee la URL; en el servidor de pruebas no hay navegador
     try { expect(renderToString(<Reclamos />)).toContain('LIBRO DE RECLAMACIONES') } finally { delete globalThis.window }
+  })
+  it('el portal sin enlace avisa que falta', () => {
+    globalThis.window = { location: { hash: '' } }
+    try { expect(renderToString(<Portal />)).toContain('Falta el enlace') } finally { delete globalThis.window }
   })
 })

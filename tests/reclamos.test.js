@@ -75,8 +75,8 @@ describe('api/reclamos', () => {
 })
 
 describe('responder (solo dueño)', () => {
-  const sembrar = (role = 'owner') => fakeDb({
-    profiles: [{ user_id: 'u1', gym_id: 1, role }],
+  const sembrar = (role = 'owner', permissions = []) => fakeDb({
+    profiles: [{ user_id: 'u1', gym_id: 1, role, permissions }],
     gyms: [{ id: 1, name: 'Iron Fit', legal_name: 'Iron Fit SAC' }],
     complaints: [{ id: 5, gym_id: 1, code: '0001-2026', kind: 'reclamo', email: 'ana@correo.com', consumer_name: 'Ana', status: 'pendiente', created_at: '2026-11-09T15:00:00Z' }, { id: 6, gym_id: 2, code: '0001-2026', status: 'pendiente' }],
   }, { __users: { tok: { id: 'u1' } } })
@@ -93,6 +93,9 @@ describe('responder (solo dueño)', () => {
   })
   it('recepción no puede responder', async () => {
     await expect(run(req({ action: 'respond', id: 5, response: 'Respuesta larga' }, auth), sembrar('reception'))).rejects.toMatchObject({ status: 403 })
+  })
+  it('recepción con el permiso de reclamos sí puede', async () => {
+    expect((await run(req({ action: 'respond', id: 5, response: 'Devolveremos el cobro duplicado.' }, auth), sembrar('reception', ['complaints']))).ok).toBe(true)
   })
   it('no se responden hojas de otro gimnasio', async () => {
     await expect(run(req({ action: 'respond', id: 6, response: 'Respuesta larga' }, auth), sembrar())).rejects.toMatchObject({ status: 404 })

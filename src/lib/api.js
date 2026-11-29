@@ -4,17 +4,19 @@ import { addDays, todayLima } from './format'
 const ok = async (p) => { const { data, error } = await p; if (error) throw error; return data }
 const BUCKET = 'member-files'
 // Sin qr_token ni enroll_token: esos secretos solo los entrega member_secrets() a dueño y recepción
-const MEMBER_COLS = 'id,gym_id,name,dni,phone,plan_id,plan_name,start_date,end_date,has_bio,created_at,device_user_id,photo_path,dni_front_path,dni_back_path,consent_at'
+const MEMBER_COLS = 'id,gym_id,name,dni,phone,plan_id,plan_name,start_date,end_date,has_bio,created_at,device_user_id,photo_path,dni_front_path,dni_back_path,consent_at,email,notify_consent,notify_consent_at'
 
 export async function loadAll() {
   const t = todayLima()
-  const [plans, members, payments, attendance, classes, info] = await Promise.all([
+  const [plans, members, payments, attendance, classes, info, complaints, bookings] = await Promise.all([
     ok(sb.from('plans').select('*').eq('active', true).order('price')),
     ok(sb.from('members').select(MEMBER_COLS).order('name')),
     ok(sb.from('payments').select('*').gte('paid_on', addDays(t, -90)).order('paid_on', { ascending: false }).limit(500)),
     ok(sb.from('attendance').select('member_id,day,at').gte('day', addDays(t, -6)).order('at')),
     ok(sb.from('classes').select('*').order('sort')),
     ok(sb.from('gyms').select('*').limit(1).maybeSingle()),
+    ok(sb.from('complaints').select('id,code,kind,consumer_name,due_date').eq('status', 'pendiente')), // vacío si la persona no tiene el permiso (RLS)
+    ok(sb.from('class_bookings').select('id,class_id,member_id,day,status').gte('day', t).lte('day', addDays(t, 7)).order('day')),
   ])
   const paths = members.filter((m) => m.photo_path).map((m) => m.photo_path)
   const urls = {}
@@ -22,12 +24,17 @@ export async function loadAll() {
     const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600)
     ;(data || []).forEach((u) => { if (u.signedUrl) urls[u.path] = u.signedUrl })
   }
-  return { plans, members: members.map((m) => ({ ...m, photo_url: urls[m.photo_path] || null })), payments, attendance, classes, info }
+  return { plans, members: members.map((m) => ({ ...m, photo_url: urls[m.photo_path] || null })), payments, attendance, classes, info, complaints, bookings }
 }
 export const registerMember = (v) => ok(sb.rpc('register_member', { p_name: v.name.trim(), p_dni: v.dni, p_phone: v.phone || '', p_plan: +v.plan, p_method: v.method }))
 export const renewMember = (id, plan, method) => ok(sb.rpc('renew_member', { p_member: id, p_plan: +plan, p_method: method }))
 export const checkIn = (id, via = 'manual', extra = null) => ok(sb.rpc('check_in', { p_member: id, p_via: via, p_extra: extra }))
-export const updateMember = (id, v) => ok(sb.from('members').update({ name: v.name.trim(), dni: v.dni, phone: v.phone }).eq('id', id))
+export const updateMember = (id, v, prev) => {
+  const patch = { name: v.name.trim(), dni: v.dni, phone: v.phone, email: (v.email || '').trim() || null }
+  // el consentimiento guarda la fecha solo cuando cambia
+  if (typeof v.notify === 'boolean' && (prev ? prev.notify_consent !== v.notify : v.notify)) { patch.notify_consent = v.notify; patch.notify_consent_at = new Date().toISOString() }
+  return ok(sb.from('members').update(patch).eq('id', id))
+}
 export const updatePlanPrice = (id, price) => ok(sb.from('plans').update({ price }).eq('id', id))
 
 // Planes y clases (solo dueño; lo aplica RLS)
@@ -39,7 +46,7 @@ export const deleteClass = (id) => ok(sb.from('classes').delete().eq('id', id))
 // Panel
 export const updateGym = (id, b) => ok(sb.from('gyms').update(b).eq('id', id))
 export const updateProfile = (uid, b) => ok(sb.from('profiles').update(b).eq('user_id', uid))
-export const listStaff = () => ok(sb.from('profiles').select('user_id,full_name,role,phone,email'))
+export const listStaff = () => ok(sb.from('profiles').select('user_id,full_name,role,phone,email,permissions'))
 export const listTickets = () => ok(sb.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(20))
 export const createTicket = (gymId, b) => ok(sb.from('support_tickets').insert({ gym_id: gymId, ...b }))
 
@@ -92,3 +99,8 @@ export const memberSecrets = async (id) => (await ok(sb.rpc('member_secrets', { 
 export const staffApi = (b) => serverCall('/api/staff', b)
 export const complaintsApi = (b) => serverCall('/api/reclamos', b)
 export const listComplaints = () => ok(sb.from('complaints').select('*').order('created_at', { ascending: false }).limit(200))
+
+export const rotatePortalToken = (id) => ok(sb.rpc('rotate_portal_token', { p_member: id }))
+export const bookClass = (classId, memberId, day) => ok(sb.rpc('book_class', { p_class: classId, p_member: memberId, p_day: day }))
+export const cancelBooking = (id) => ok(sb.rpc('cancel_booking', { p_booking: id }))
+export const notifyApi = (b) => serverCall('/api/notify', b)

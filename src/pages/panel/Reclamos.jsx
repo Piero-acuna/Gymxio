@@ -12,7 +12,7 @@ const Row = ({ k, v }) => v ? <div className="flex gap-3 border-t border-gx-line
 export default function Reclamos({ gym }) {
   const { info } = gym
   const { data, ready, reload } = useLoad(listComplaints)
-  const run = useRun(reload)
+  const run = useRun(async () => { await reload(); await gym.reload() }) // refresca también las alertas
   const toast = useToast()
   const [sel, setSel] = useState(null)
   const link = `${window.location.origin}/reclamos?g=${info.slug}`

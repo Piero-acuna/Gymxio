@@ -1,11 +1,12 @@
 // POST /api/staff · el dueño crea y administra las cuentas de su equipo de trabajo
 import { HttpError, handle, limit, requireStaff } from './_lib.js'
+import { PRESETS, cleanPermissions } from './_permissions.js'
 
 const ROLES = ['reception', 'trainer']
 const needRole = (r) => { if (!ROLES.includes(r)) throw new HttpError(400, 'Rol no válido.') }
 const needPass = (p) => { if (!p || p.length < 6) throw new HttpError(400, 'La contraseña debe tener al menos 6 caracteres.') }
 
-export default handle(async (req, db) => {
+export const run = async (req, db) => {
   const { gymId, user } = await requireStaff(req, db, ['owner'])
   await limit(db, 'staff:' + user.id, 60, 60)
   const b = req.body || {}
@@ -15,7 +16,7 @@ export default handle(async (req, db) => {
     if (!b.email) throw new HttpError(400, 'El correo es obligatorio.')
     const { data, error } = await db.auth.admin.createUser({ email: b.email.trim(), password: b.password, email_confirm: true })
     if (error) throw new HttpError(400, /already|registered/i.test(error.message) ? 'Ese correo ya tiene una cuenta.' : error.message)
-    const { error: e2 } = await db.from('profiles').insert({ user_id: data.user.id, gym_id: gymId, role: b.role, full_name: b.full_name?.trim() || null, phone: b.phone?.trim() || null })
+    const { error: e2 } = await db.from('profiles').insert({ user_id: data.user.id, gym_id: gymId, role: b.role, full_name: b.full_name?.trim() || null, phone: b.phone?.trim() || null, permissions: b.permissions === undefined ? PRESETS[b.role] : cleanPermissions(b.permissions) })
     if (e2) { await db.auth.admin.deleteUser(data.user.id); throw new HttpError(400, e2.message) }
     return { ok: true }
   }
@@ -26,7 +27,9 @@ export default handle(async (req, db) => {
 
   if (b.action === 'update') {
     needRole(b.role)
-    const { error } = await db.from('profiles').update({ role: b.role, full_name: b.full_name?.trim() || null, phone: b.phone?.trim() || null }).eq('user_id', t.user_id)
+    const patch = { role: b.role, full_name: b.full_name?.trim() || null, phone: b.phone?.trim() || null }
+    if (b.permissions !== undefined) patch.permissions = cleanPermissions(b.permissions)
+    const { error } = await db.from('profiles').update(patch).eq('user_id', t.user_id)
     if (error) throw new HttpError(400, error.message)
     return { ok: true }
   }
@@ -42,4 +45,6 @@ export default handle(async (req, db) => {
     return { ok: true }
   }
   throw new HttpError(400, 'Acción no válida.')
-})
+}
+
+export default handle(run)

@@ -4,15 +4,17 @@ import { useRun } from '../hooks/useAsync'
 import { useToast } from '../context/ToastContext'
 import Modal from '../components/ui/Modal'
 import Field from '../components/ui/Field'
+import ClassBookings from '../components/ClassBookings'
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-export default function Clases({ gym, role }) {
+export default function Clases({ gym, can }) {
   const { classes, info, reload } = gym
   const [edit, setEdit] = useState(null)
+  const [view, setView] = useState(null)
   const run = useRun(reload)
   const toast = useToast()
-  const owner = role === 'owner'
+  const owner = can('classes.manage')
   const sel = edit?.days ? edit.days.split(' / ') : []
 
   const save = (e) => {
@@ -29,11 +31,11 @@ export default function Clases({ gym, role }) {
       {owner && <div className="mb-4 flex justify-end"><button className="btn btn-p" onClick={() => setEdit({})}>＋ Clase</button></div>}
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[640px]">
-          <thead><tr><th className="th">Clase</th><th className="th">Días</th><th className="th">Hora</th><th className="th">Entrenador</th><th className="th text-right">Cupos</th>{owner && <th className="th text-right">Acciones</th>}</tr></thead>
+          <thead><tr><th className="th">Clase</th><th className="th">Días</th><th className="th">Hora</th><th className="th">Entrenador</th><th className="th text-right">Cupos</th><th className="th text-right">Reservas</th>{owner && <th className="th text-right">Acciones</th>}</tr></thead>
           <tbody>
             {classes.map((c) => (
               <tr key={c.id}>
-                <td className="td font-semibold">{c.name}</td><td className="td">{c.days}</td><td className="td font-mono">{c.at_time.slice(0, 5)}</td><td className="td">{c.coach}</td><td className="td text-right font-mono">{c.capacity}</td>
+                <td className="td font-semibold">{c.name}</td><td className="td">{c.days}</td><td className="td font-mono">{c.at_time.slice(0, 5)}</td><td className="td">{c.coach}</td><td className="td text-right font-mono">{c.capacity}</td><td className="td text-right"><button className="btn btn-s" onClick={() => setView(c)}>Reservas</button></td>
                 {owner && <td className="td space-x-1.5 text-right"><button className="btn btn-s" onClick={() => setEdit(c)}>Editar</button><button className="btn btn-s" onClick={() => remove(c)}>Eliminar</button></td>}
               </tr>
             ))}
@@ -41,6 +43,7 @@ export default function Clases({ gym, role }) {
           </tbody>
         </table>
       </div>
+      {view && <ClassBookings cls={view} gym={gym} canEdit={can('members.manage')} onClose={() => setView(null)} />}
       {edit && (
         <Modal title={edit.id ? 'Editar clase' : 'Nueva clase'} onClose={() => setEdit(null)}>
           <form onSubmit={save}>

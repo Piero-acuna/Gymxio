@@ -5,11 +5,11 @@ import { useRun } from '../hooks/useAsync'
 import Modal from '../components/ui/Modal'
 import Field from '../components/ui/Field'
 
-export default function Planes({ gym, role }) {
+export default function Planes({ gym, can }) {
   const { plans, members, info, reload } = gym
   const [edit, setEdit] = useState(null)
   const run = useRun(reload)
-  const owner = role === 'owner'
+  const owner = can('plans.manage')
 
   const save = (e) => {
     e.preventDefault()

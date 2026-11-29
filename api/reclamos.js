@@ -2,7 +2,7 @@
 //   info    (público)  datos del proveedor del libro: un gimnasio (slug) o la plataforma Gymxio
 //   create  (público)  registra la hoja, devuelve el número y envía copia al correo si hay proveedor de correo
 //   respond (dueño)    responde por escrito y envía la respuesta al correo del consumidor
-import { HttpError, clientIp, handle, limit, provider, requireStaff, sendMail } from './_lib.js'
+import { HttpError, clientIp, handle, limit, provider, requirePerm, sendMail } from './_lib.js'
 import { validateComplaint } from './_complaint.js'
 
 async function supplier(db, slug) {
@@ -44,7 +44,7 @@ export const run = async (req, db) => {
   }
 
   if (b.action === 'respond') {
-    const { gymId, user } = await requireStaff(req, db, ['owner'])
+    const { gymId, user } = await requirePerm(req, db, 'complaints')
     await limit(db, 'staff:' + user.id, 60, 60)
     const text = String(b.response || '').trim().slice(0, 5000)
     if (text.length < 10) throw new HttpError(400, 'Escribe la respuesta (mínimo 10 caracteres).')
